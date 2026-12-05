@@ -1,0 +1,83 @@
+import itertools
+import numpy as np
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import train_test_split
+
+# MONK-2 dataset
+r = [3, 2, 3, 3, 4, 2]
+X = np.array(list(itertools.product(
+    *[range(1, n+1) for n in r]
+)))
+y = ((X == 1).sum(axis=1) == 2).astype(int)
+
+Xtr, Xte, ytr, yte = train_test_split(
+    X, y, test_size=0.4, random_state=7
+)
+
+# Add noise
+rng = np.random.RandomState(42)
+f = rng.rand(len(ytr)) < 0.1
+ytr[f] = 1 - ytr[f]
+
+# Unpruned tree
+tree = DecisionTreeClassifier().fit(Xtr, ytr)
+
+# Pruned tree
+path = tree.cost_complexity_pruning_path(Xtr, ytr)
+a = path.ccp_alphas[-2]
+
+pruned = DecisionTreeClassifier(
+    ccp_alpha=a
+).fit(Xtr, ytr)
+
+# Compare
+for t in [tree, pruned]:
+    print("Depth:", t.get_depth())
+    print("Leaves:", t.get_n_leaves())
+    print("Accuracy:", t.score(Xte, yte))
+                                                                                                                                                                                                                                                                              op:                                                                                                                                                                                                                                 Depth: 11
+Leaves: 128
+Accuracy: 0.5780346820809249
+Depth: 5
+Leaves: 12
+Accuracy: 0.5780346820809249
+
+
+__________________________________________
+
+
+from sklearn.datasets import load_breast_cancer as D
+from sklearn.model_selection import train_test_split as split
+from sklearn.preprocessing import StandardScaler as S
+from sklearn.svm import SVC
+from sklearn.metrics import *
+
+d = D()
+x, X, y, Y = split(d.data, d.target, test_size=0.2,
+                    random_state=42, stratify=d.target)
+
+s = S().fit(x)
+x, X = s.transform(x), s.transform(X)
+
+m = SVC(kernel="linear").fit(x, y)
+p = m.predict(X)
+
+print("Kernel:", m.kernel, "| Support vectors:", m.n_support_)
+print("Train accuracy:", round(m.score(x, y), 4))
+print("Test accuracy:", round(accuracy_score(Y, p), 4))
+print("Confusion matrix:\n", confusion_matrix(Y, p))
+print(classification_report(Y, p, target_names=d.target_names))
+                                                                                                                                                                                                                                                           op                                                                                                                                                                                                                                     Kernel: linear | Support vectors: [15 17]
+Train accuracy: 0.9912
+Test accuracy: 0.9737
+Confusion matrix:
+ [[41  1]
+ [ 2 70]]
+              precision    recall  f1-score   support
+
+   malignant       0.95      0.98      0.96        42
+      benign       0.99      0.97      0.98        72
+
+    accuracy                           0.97       114
+   macro avg       0.97      0.97      0.97       114
+weighted avg       0.97      0.97      0.97       114
